@@ -1,0 +1,39 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap');
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #242820;
+  background: #f5f2ea;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --ink: #242820;
+  --muted: #73756a;
+  --line: rgba(36, 40, 32, 0.18);
+  --paper: #f5f2ea;
+  --canvas: #f5f2ea;
+  --paper-deep: #ece9ef;
+  --olive: #304638;
+  --olive-dark: #263a2e;
+  --green: #304638;
+  --green-light: #687b69;
+  --purple: #76538d;
+  --purple-light: #cbb8df;
+  --serif: 'Playfair Display', Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 320px; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, textarea, select { font: inherit; }
+button { color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+}
+::selection { color: var(--paper); background: var(--green); }
+#root { min-height: 100vh; }
+.studio { min-height: 100vh; color: var(--ink); background: var(--canvas); }

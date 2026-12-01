@@ -1,0 +1,18 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run Parivaar Cloud UAT",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Build production release ZIP",
+      "type": "shell",
+      "command": ".\\scripts\\package-production.ps1",
+      "problemMatcher": []
+    }
+  ]
+}
