@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
@@ -549,7 +549,16 @@ function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
   const [zoomed, setZoomed] = useState(false)
   const [requireDownloadCode, setRequireDownloadCode] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [downloadState, setDownloadState] = useState<{ phase: 'starting' | 'preparing' | 'downloading' | 'success'; loaded: number; total: number | null } | null>(null)
+  const downloadHideTimer = useRef<number | null>(null)
+  const downloadStartTimer = useRef<number | null>(null)
+  const pendingDownloadPhotoId = useRef<string | null>(null)
   const apiUrl = `/api/share/${encodeURIComponent(slug)}${preview ? '?preview=1' : ''}`
+
+  useEffect(() => () => {
+    if (downloadHideTimer.current !== null) window.clearTimeout(downloadHideTimer.current)
+    if (downloadStartTimer.current !== null) window.clearTimeout(downloadStartTimer.current)
+  }, [])
 
   const [welcomeComplete, setWelcomeComplete] = useState(false)
 
@@ -583,34 +592,74 @@ function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
     try {
       await api(`/api/share/${encodeURIComponent(slug)}/access`, { method: 'POST', body: JSON.stringify({ code }) })
       setCode('')
+      const unlockedGallery = await api<PublicGallery>(apiUrl)
       setRequireDownloadCode(false)
-      setData(await api<PublicGallery>(apiUrl))
+      setData(unlockedGallery)
+      const photoId = pendingDownloadPhotoId.current
+      pendingDownloadPhotoId.current = null
+      if (downloadHideTimer.current !== null) window.clearTimeout(downloadHideTimer.current)
+      if (downloadStartTimer.current !== null) window.clearTimeout(downloadStartTimer.current)
+      setDownloadState({ phase: 'starting', loaded: 0, total: null })
+      downloadStartTimer.current = window.setTimeout(() => {
+        setDownloadState(null)
+        void download(photoId ?? undefined, unlockedGallery)
+      }, 2000)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'That code didn’t work. Please try again.') }
     finally { setSubmitting(false) }
   }
 
-  const download = async (photoId?: string) => {
-    if (!data) return
-    if (!data.downloads_enabled) { setError('Downloads have been turned off for this gallery.'); return }
-    if (data.downloads_locked) { setRequireDownloadCode(true); return }
+  const download = async (photoId?: string, galleryOverride?: PublicGallery) => {
+    const gallery = galleryOverride ?? data
+    if (!gallery) return
+    if (!gallery.downloads_enabled) { setError('Downloads have been turned off for this gallery.'); return }
+    if (gallery.downloads_locked) {
+      pendingDownloadPhotoId.current = photoId ?? null
+      setRequireDownloadCode(true)
+      return
+    }
     const url = photoId ? `/api/share/${slug}/download/${photoId}` : `/api/share/${slug}/download.zip`
+    if (downloadHideTimer.current !== null) window.clearTimeout(downloadHideTimer.current)
+    setDownloadState({ phase: 'preparing', loaded: 0, total: null })
     try {
       const response = await fetch(url)
-      if (response.status === 401) { setRequireDownloadCode(true); return }
+      if (response.status === 401) { setDownloadState(null); setRequireDownloadCode(true); return }
       if (!response.ok) {
         const payload = await response.json().catch(() => ({})) as { error?: string }
         throw new Error(payload.error || 'The download could not be prepared. Please try again.')
       }
-      const blob = await response.blob()
+      const contentLength = Number(response.headers.get('content-length'))
+      const total = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null
+      const chunks: Uint8Array[] = []
+      let loaded = 0
+      setDownloadState({ phase: 'downloading', loaded: 0, total })
+      if (response.body) {
+        const reader = response.body.getReader()
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          if (!value) continue
+          chunks.push(value)
+          loaded += value.byteLength
+          setDownloadState({ phase: 'downloading', loaded, total })
+        }
+      } else {
+        const fallback = await response.blob()
+        chunks.push(new Uint8Array(await fallback.arrayBuffer()))
+        loaded = fallback.size
+        setDownloadState({ phase: 'downloading', loaded, total: total ?? loaded })
+      }
+      const blob = new Blob(chunks as BlobPart[], { type: response.headers.get('content-type') || 'application/octet-stream' })
       const link = document.createElement('a')
       const objectUrl = URL.createObjectURL(blob)
       link.href = objectUrl
       const disposition = response.headers.get('content-disposition') || ''
       const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
-      link.download = encodedName ? decodeURIComponent(encodedName) : photoId ? `parivaar-photo-${photoId}` : `${data.title.replace(/[^\w-]+/g, '-')}.zip`
+      link.download = encodedName ? decodeURIComponent(encodedName) : photoId ? `parivaar-photo-${photoId}` : `${gallery.title.replace(/[^\w-]+/g, '-')}.zip`
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Download failed.') }
+      setDownloadState({ phase: 'success', loaded, total: total ?? loaded })
+      downloadHideTimer.current = window.setTimeout(() => setDownloadState(null), 8000)
+    } catch (cause) { setDownloadState(null); setError(cause instanceof Error ? cause.message : 'Download failed.') }
   }
 
   if (!data && error) return <div className="client-error"><Brand /><h1>This gallery isn't available</h1><p>{error || 'The link may have expired or may no longer be active.'}</p></div>
@@ -628,7 +677,15 @@ function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
   const activePhoto = lightbox === null ? null : photos[lightbox]
   return <div className="client-page">
     {data.preview_mode && <div className="client-preview-banner"><Eye size={14} /> Photographer preview <span>Only you can see this unpublished client view.</span></div>}
-    <header className="client-header">{data.visibility === 'public' ? <Brand /> : <Brand onClick={() => window.location.assign('/')} />}<div className="client-header-center"><span>A PHOTO STORY FOR</span><strong>{data.client_name || 'You'}</strong></div><div className="client-header-right">{data.visibility === 'public' && <span className="client-secure"><ShieldCheck size={15} /> Public collection</span>}{data.visibility !== 'public' && <span className="client-secure"><ShieldCheck size={15} /> Private collection</span>}{data.downloads_enabled && <button className="client-download" onClick={() => data.downloads_locked ? setRequireDownloadCode(true) : download()}><Download size={15} /> Download all</button>}</div></header>
+    <header className="client-header">{data.visibility === 'public' ? <Brand /> : <Brand onClick={() => window.location.assign('/')} />}<div className="client-header-center"><span>A PHOTO STORY FOR</span><strong>{data.client_name || 'You'}</strong></div><div className="client-header-right">{data.visibility === 'public' && <span className="client-secure"><ShieldCheck size={15} /> Public collection</span>}{data.visibility !== 'public' && <span className="client-secure"><ShieldCheck size={15} /> Private collection</span>}{data.downloads_enabled && <button className="client-download" onClick={() => download()}><Download size={15} /> Download all</button>}</div></header>
+    {downloadState && <div className={`client-download-status client-download-status--${downloadState.phase}`} role="status" aria-live="polite">
+      <div className="client-download-status__icon">{downloadState.phase === 'success' ? <Check size={18} /> : <Download size={17} />}</div>
+      <div className="client-download-status__content">
+        <strong>{downloadState.phase === 'starting' ? 'Starting download…' : downloadState.phase === 'preparing' ? 'Preparing your download…' : downloadState.phase === 'success' ? 'Your photos are downloaded' : 'Downloading your photos'}</strong>
+        <span>{downloadState.phase === 'starting' ? 'Your download will begin in a moment.' : downloadState.phase === 'preparing' ? 'Getting your gallery ready' : downloadState.phase === 'success' ? 'Your download is ready. Check your downloads folder.' : downloadState.total ? `${Math.min(100, Math.round(downloadState.loaded / downloadState.total * 100))}% · ${formatDriveSpace(Math.max(0, downloadState.total - downloadState.loaded))} remaining` : `${formatDriveSpace(downloadState.loaded)} downloaded`}</span>
+        {downloadState.phase !== 'success' && downloadState.phase !== 'starting' && <div className="client-download-status__track" role="progressbar" aria-label="Photo download progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadState.phase === 'downloading' && downloadState.total ? Math.min(100, Math.round(downloadState.loaded / downloadState.total * 100)) : undefined}><span className={downloadState.phase === 'preparing' || !downloadState.total ? 'is-indeterminate' : ''} style={downloadState.phase === 'downloading' && downloadState.total ? { width: `${Math.min(100, downloadState.loaded / downloadState.total * 100)}%` } : undefined} /></div>}
+      </div>
+    </div>}
     <section className="client-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(17,18,16,.12),rgba(17,18,16,.16) 38%,rgba(17,18,16,.62)),url("${data.cover_url || photos.find((photo) => photo.mime_type !== 'video/mp4')?.src || demoPhotos[0]}")` }}>
       <div className="client-hero-caption"><div className="eyebrow">A COLLECTION BY PARIVAAR Photography</div><h1>{data.title}</h1><p>{data.event_date ? new Date(`${data.event_date}T00:00:00`).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) : data.description || 'The little moments that become everything.'}</p><a href="#collection" className="hero-scroll">EXPLORE THE COLLECTION <ArrowDown size={14} /></a></div>
     </section>
@@ -637,7 +694,7 @@ function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
       {photos.length ? <div className="client-photo-grid">{photos.map((photo, index) => <button className={`client-photo tile-${index % 6}`} key={photo.id} onClick={() => { setZoomed(false); setLightbox(index) }}>{photo.mime_type === 'video/mp4' ? <video src={photo.src} preload="metadata" muted playsInline /> : <FadeImage src={photo.src} alt={`Gallery item ${index + 1}`} loading={index > 2 ? 'lazy' : 'eager'} />}{photo.mime_type === 'video/mp4' && <span className="video-badge">VIDEO</span>}{photo.demo && <span className="client-watermark" />}<span className="photo-open"><Eye size={16} /></span></button>)}</div> : <div className="upload-empty"><FileImage size={28} /><h3>Your collection is being prepared</h3><p>There aren't any photographs or videos in this gallery just yet.</p></div>}
     </section>
     <footer className="client-footer"><div className="client-footer-top">{data.visibility === 'public' ? <Brand /> : <Brand onClick={() => window.location.assign('/')} />}<span>Photographed with care. Delivered with love.</span><button className="back-to-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>BACK TO TOP <ArrowUp size={13} /></button></div><p className="client-footer-notice">Previews are watermarked to protect the originals.<br />{data.downloads_enabled ? 'Unwatermarked downloads are available.' : 'Downloads are disabled for this collection.'}</p></footer>
-    {activePhoto && lightbox !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Gallery media viewer"><button className="lightbox-close" onClick={() => setLightbox(null)} aria-label="Close preview"><X size={22} /></button><button className="lightbox-arrow previous" onClick={() => { setZoomed(false); setLightbox((lightbox - 1 + photos.length) % photos.length) }} aria-label="Previous item"><ChevronLeft size={25} /></button><div className="lightbox-image-wrap">{activePhoto.mime_type === 'video/mp4' ? <video key={activePhoto.id} className="media-viewer-video" src={activePhoto.full_src} controls autoPlay playsInline /> : <><FadeImage key={activePhoto.id} className={zoomed ? 'is-zoomed' : ''} src={activePhoto.full_src} alt={`Gallery photograph ${lightbox + 1}`} />{activePhoto.demo && <span className="lightbox-watermark" />}</>}</div><button className="lightbox-arrow next" onClick={() => { setZoomed(false); setLightbox((lightbox + 1) % photos.length) }} aria-label="Next item"><ChevronRight size={25} /></button><div className="lightbox-caption"><span>{String(lightbox + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}</span>{activePhoto.mime_type !== 'video/mp4' && <button className="zoom-toggle" onClick={() => setZoomed((current) => !current)} aria-label={zoomed ? 'Zoom out' : 'Zoom in'}>{zoomed ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoomed ? 'Zoom out' : 'Zoom in'}</button>}{data.downloads_enabled && <button onClick={() => data.downloads_locked ? setRequireDownloadCode(true) : download(activePhoto.id)}><Download size={15} /> Download original</button>}</div></div>}
+    {activePhoto && lightbox !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Gallery media viewer"><button className="lightbox-close" onClick={() => setLightbox(null)} aria-label="Close preview"><X size={22} /></button><button className="lightbox-arrow previous" onClick={() => { setZoomed(false); setLightbox((lightbox - 1 + photos.length) % photos.length) }} aria-label="Previous item"><ChevronLeft size={25} /></button><div className="lightbox-image-wrap">{activePhoto.mime_type === 'video/mp4' ? <video key={activePhoto.id} className="media-viewer-video" src={activePhoto.full_src} controls autoPlay playsInline /> : <><FadeImage key={activePhoto.id} className={zoomed ? 'is-zoomed' : ''} src={activePhoto.full_src} alt={`Gallery photograph ${lightbox + 1}`} />{activePhoto.demo && <span className="lightbox-watermark" />}</>}</div><button className="lightbox-arrow next" onClick={() => { setZoomed(false); setLightbox((lightbox + 1) % photos.length) }} aria-label="Next item"><ChevronRight size={25} /></button><div className="lightbox-caption"><span>{String(lightbox + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}</span>{activePhoto.mime_type !== 'video/mp4' && <button className="zoom-toggle" onClick={() => setZoomed((current) => !current)} aria-label={zoomed ? 'Zoom out' : 'Zoom in'}>{zoomed ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoomed ? 'Zoom out' : 'Zoom in'}</button>}{data.downloads_enabled && <button onClick={() => download(activePhoto.id)}><Download size={15} /> Download original</button>}</div></div>}
     {requireDownloadCode && <div className="modal-backdrop download-gate-backdrop"><div className="modal download-gate" role="dialog" aria-modal="true"><button className="modal-close" onClick={() => setRequireDownloadCode(false)} aria-label="Close"><X size={18} /></button><div className="modal-body"><div className="access-lock"><KeyRound size={21} /></div><div className="eyebrow">ORIGINAL DOWNLOADS</div><h2>{data.access_code_enabled ? 'Unlock your photographs' : 'Downloads are being prepared'}</h2><p>{data.access_code_enabled ? 'Enter your gallery code to unlock unwatermarked originals. Previews remain watermarked to protect the photographer’s work.' : 'The photographer has not set up a secure gallery code for original downloads yet. Please check back soon.'}</p>{data.access_code_enabled && <form onSubmit={unlock}><label className="form-field">Gallery access code<input autoFocus type="password" value={code} onChange={(event) => setCode(event.target.value)} placeholder="Your private code" /></label>{error && <div className="inline-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="button button-outline" onClick={() => setRequireDownloadCode(false)}>Not now</button><button className="button button-dark" disabled={submitting}>{submitting ? 'Checking…' : 'Unlock downloads'} <ArrowRight size={15} /></button></div></form>}{!data.access_code_enabled && <div className="modal-actions"><button className="button button-dark" onClick={() => setRequireDownloadCode(false)}>Got it</button></div>}</div></div></div>}
   </div>
 }

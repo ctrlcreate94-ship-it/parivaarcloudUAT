@@ -426,7 +426,7 @@
 
 .button-dark:hover:not(:disabled) {
   border-color: var(--gold);
-  color: var(--ink);
+  color: #ffffff;
   background-color: var(--gold);
 }
 
@@ -603,9 +603,9 @@
   font: 500 clamp(48px, 5.8vw, 82px)/.94 var(--serif);
   letter-spacing: -.045em;
 }
-.login-studio-title span:first-child { color: #173c59; }
-.login-studio-title span:last-child { color: #a86f00; font-style: italic; }
-.login-form-side { background: linear-gradient(145deg, #fffdf9, #f4f6ff 78%, #f3edfb); }
+.login-studio-title span:first-child { color: #0b4c62; }
+.login-studio-title span:last-child { color: #47203d; font-style: italic; }
+.login-form-side { background: linear-gradient(145deg, #ffffff, #f1f6f5 78%, #f1e9ed); }
 .login-form-wrap > .brand-lockup { color: var(--ink); }
 .login-form-wrap .eyebrow { color: var(--purple); }
 .login-form-wrap h1 { color: var(--ink); }
@@ -620,17 +620,17 @@
 }
 .login-form-wrap .form-field input:focus {
   border-color: var(--gold);
-  outline: 3px solid rgba(230, 169, 22, .2);
+  outline: 3px solid rgba(22, 92, 94, .2);
   outline-offset: 2px;
 }
 .login-form-wrap .button-dark {
   border-color: var(--purple);
-  color: #fff;
+  color: #ffffff;
   background: var(--purple);
 }
 .login-form-wrap .button-dark:hover:not(:disabled) {
   border-color: var(--gold);
-  color: var(--ink);
+  color: #ffffff;
   background: var(--gold);
 }
 .login-foot svg { color: var(--green-light); }
@@ -676,7 +676,7 @@
 .brand-mark span:nth-child(2) { background: var(--purple); }
 .brand-mark span:nth-child(3) { background: var(--gold); }
 .sidebar { border-right-color: var(--line); }
-.topbar { background-color: rgba(255, 253, 249, .94); border-bottom-color: var(--line); }
+.topbar { background-color: rgba(255, 255, 255, .94); border-bottom-color: var(--line); }
 .workspace-label,
 .eyebrow { color: var(--muted); }
 .side-link { color: var(--muted); }
@@ -687,10 +687,10 @@
 .profile-menu-panel button:focus-visible { color: var(--purple); background: var(--paper-deep); }
 .welcome-strip {
   border-left: 3px solid var(--gold);
-  background: linear-gradient(115deg, var(--paper-deep), #f3edfb 70%, var(--paper));
+  background: linear-gradient(115deg, var(--paper-deep), #f1e9ed 70%, var(--paper));
 }
 .welcome-strip::before,
-.welcome-strip::after { border-color: rgba(20, 105, 207, .13); }
+.welcome-strip::after { border-color: rgba(11, 76, 98, .13); }
 .welcome-strip p,
 .simple-page-intro,
 .welcome-stat > span,
@@ -711,16 +711,16 @@
 .progress-track span { background: var(--gold); }
 .button-dark {
   border-color: var(--purple);
-  color: #fff;
+  color: #ffffff;
   background: var(--purple);
 }
 .button-dark:hover:not(:disabled) {
   border-color: var(--gold);
-  color: var(--ink);
+  color: #ffffff;
   background: var(--gold);
 }
 .button-outline { border-color: var(--purple); color: var(--purple); background: var(--paper); }
-.button-outline:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); background: var(--gold); }
+.button-outline:hover:not(:disabled) { border-color: var(--gold); color: #ffffff; background: var(--gold); }
 .avatar,
 .client-avatar { border-color: var(--green-light); background: var(--green-light); }
 .switch.on { background: var(--green-light); }
@@ -752,7 +752,7 @@
 .search-field:focus-within,
 .password-field:focus-within {
   border-color: var(--gold);
-  outline: 3px solid rgba(230, 169, 22, .2);
+  outline: 3px solid rgba(22, 92, 94, .2);
   outline-offset: 2px;
 }
 .settings-card,
@@ -765,12 +765,12 @@
 .preview-link:hover { background: var(--paper-deep); }
 .switch.on { background: var(--green-light); }
 
-.access-screen { background: linear-gradient(135deg, var(--paper-deep), #f3edfb 58%, var(--paper)); }
+.access-screen { background: linear-gradient(135deg, var(--paper-deep), #f1e9ed 58%, var(--paper)); }
 .access-card { border-color: var(--line); background: var(--paper); }
 .access-lock { color: var(--purple); background: var(--paper-deep); }
 
 .client-page { color: var(--ink); background: var(--paper); }
-.client-welcome { color: var(--ink); background: radial-gradient(ellipse at 50% 42%, var(--paper) 0%, var(--paper-deep) 56%, #f3edfb 100%); }
+.client-welcome { color: var(--ink); background: radial-gradient(ellipse at 50% 42%, var(--paper) 0%, var(--paper-deep) 56%, #f1e9ed 100%); }
 .client-welcome-eyebrow,
 .client-welcome-content > p,
 .client-welcome-caption { color: var(--muted); }
@@ -807,4 +807,53 @@
 .client-footer,
 .client-footer-notice { border-color: var(--line); }
 .client-footer-notice { color: var(--muted); }
+
+.client-welcome {
+  background:
+    radial-gradient(ellipse at 18% 18%, rgba(11, 76, 98, .13), transparent 42%),
+    radial-gradient(ellipse at 82% 82%, rgba(71, 32, 61, .12), transparent 46%),
+    linear-gradient(135deg, #fff 0%, #f4f8f8 55%, #f5f0f4 100%);
+}
+.client-welcome h1 em { color: var(--teal, #165c5e); }
+.client-welcome-content > p.client-welcome-thanks { color: var(--blue, #0b4c62); }
+.client-welcome-loader { height: 5px; overflow: hidden; background: rgba(11, 76, 98, .12); }
+.client-welcome-loader span { background: linear-gradient(90deg, #47203d, #0b4c62 52%, #165c5e); }
+
+.client-download-status {
+  position: fixed;
+  z-index: 50;
+  right: clamp(16px, 4vw, 48px);
+  bottom: clamp(16px, 4vw, 38px);
+  display: flex;
+  gap: 14px;
+  width: min(390px, calc(100vw - 32px));
+  padding: 18px 20px;
+  border: 1px solid rgba(11, 76, 98, .16);
+  border-radius: 16px;
+  color: #172d32;
+  background: rgba(255, 255, 255, .97);
+  box-shadow: 0 18px 55px rgba(14, 39, 44, .18);
+  animation: client-download-arrive 240ms ease-out both;
+}
+.client-download-status__icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(145deg, #0b4c62, #165c5e);
+}
+.client-download-status--preparing .client-download-status__icon { background: #47203d; }
+.client-download-status--success .client-download-status__icon { background: #165c5e; }
+.client-download-status__content { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.client-download-status__content strong { font-size: 14px; }
+.client-download-status__content > span { color: #5c6b70; font-size: 12px; line-height: 1.45; }
+.client-download-status__track { height: 5px; margin-top: 5px; overflow: hidden; border-radius: 8px; background: #e6eeee; }
+.client-download-status__track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #47203d, #0b4c62, #165c5e); transition: width 160ms ease; }
+.client-download-status__track > span.is-indeterminate { width: 38%; animation: client-download-progress 1.25s ease-in-out infinite; }
+@keyframes client-download-progress { from { transform: translateX(-110%); } to { transform: translateX(290%); } }
+@keyframes client-download-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .client-download-status, .client-download-status__track > span { animation-duration: 1ms; transition-duration: 1ms; } }
 

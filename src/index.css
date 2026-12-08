@@ -2,28 +2,28 @@
 
 :root {
   font-family: 'DM Sans', sans-serif;
-  color: #17243b;
-  background: #fffdf9;
+  color: #000000;
+  background: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
   font-weight: 400;
-  --ink: #17243b;
-  --muted: #62718a;
-  --line: rgba(23, 60, 89, 0.15);
-  --paper: #fffdf9;
-  --canvas: #fffdf9;
-  --paper-deep: #edf4ff;
-  --olive: #173c59;
-  --olive-dark: #122e46;
-  --green: #173c59;
-  --green-light: #087f91;
-  --purple: #6026a6;
-  --purple-light: #c7a9f2;
-  --gold: #e6a916;
-  --peacock-blue: #1469cf;
+  --ink: #000000;
+  --muted: #33454a;
+  --line: rgba(11, 76, 98, 0.16);
+  --paper: #ffffff;
+  --canvas: #ffffff;
+  --paper-deep: #f1f6f5;
+  --olive: #0b4c62;
+  --olive-dark: #47203d;
+  --green: #0b4c62;
+  --green-light: #165c5e;
+  --purple: #47203d;
+  --purple-light: #a78399;
+  --gold: #165c5e;
+  --peacock-blue: #0b4c62;
   --serif: 'Playfair Display', Georgia, serif;
 }
 

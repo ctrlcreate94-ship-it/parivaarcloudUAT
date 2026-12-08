@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import helmet from 'helmet'
@@ -1056,10 +1057,12 @@ app.get('/api/share/:slug/download/:photoId', publicGallery, authorizeDownload, 
   try {
     const file = resolveStoragePath(photo.original_path)
     await fsp.access(file, fs.constants.R_OK)
+    const stats = await fsp.stat(file)
     audit('photo.downloaded', req.gallery.id, req)
     res.type(photo.mime_type)
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(photo.original_name)}`)
     res.setHeader('Cache-Control', 'private, no-store')
+    res.setHeader('Content-Length', stats.size)
     fs.createReadStream(file).on('error', next).pipe(res)
   } catch (error) { next(error) }
 })
@@ -1068,30 +1071,39 @@ app.get('/api/share/:slug/download.zip', publicGallery, authorizeDownload, async
   const photos = db.prepare('SELECT original_path,original_name FROM photos WHERE gallery_id = ? ORDER BY position,id').all(req.gallery.id)
   if (!photos.length) return res.status(404).json({ error: 'There are no original photos to download.' })
   let archive
+  let archivePath
   try {
     archive = new yazl.ZipFile()
+    archivePath = path.join(tempRoot, `download-${crypto.randomUUID()}.zip`)
     const files = photos.map((photo) => ({
       source: resolveStoragePath(photo.original_path),
       name: safeFilename(photo.original_name),
     }))
     await Promise.all(files.map((file) => fsp.access(file.source, fs.constants.R_OK)))
+    const writing = pipeline(archive.outputStream, fs.createWriteStream(archivePath, { flags: 'wx' }))
+    for (const file of files) archive.addFile(file.source, file.name, { compress: false })
+    archive.end()
+    await writing
+    const stats = await fsp.stat(archivePath)
     audit('gallery.downloaded', req.gallery.id, req)
-    archive.on('error', (error) => {
-      console.error('ZIP creation failed:', error.message)
-      if (res.headersSent) res.destroy(error)
-      else next(error)
-    })
     res.setHeader('Content-Type', 'application/zip')
     res.setHeader('Content-Disposition', `attachment; filename="${req.gallery.slug}-photos.zip"`)
     res.setHeader('Cache-Control', 'private, no-store')
-    archive.outputStream.on('error', (error) => {
-      if (res.headersSent) res.destroy(error)
-      else next(error)
-    })
-    archive.outputStream.pipe(res)
-    for (const file of files) archive.addFile(file.source, file.name, { compress: false })
-    archive.end()
+    res.setHeader('Content-Length', stats.size)
+    const transfer = fs.createReadStream(archivePath)
+    let cleaned = false
+    const cleanup = () => {
+      if (cleaned) return
+      cleaned = true
+      void fsp.rm(archivePath, { force: true }).catch((error) => console.error('Could not remove temporary gallery archive:', error.message))
+    }
+    transfer.on('close', cleanup)
+    res.on('close', () => { if (!res.writableEnded) transfer.destroy() })
+    transfer.on('error', (error) => { if (res.headersSent) res.destroy(error); else next(error) })
+    transfer.pipe(res)
   } catch (error) {
+    if (archive) archive.outputStream.destroy()
+    if (archivePath) await fsp.rm(archivePath, { force: true }).catch(() => {})
     if (res.headersSent) res.destroy(error)
     else next(error)
   }
