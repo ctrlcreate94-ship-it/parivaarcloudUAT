@@ -48,7 +48,7 @@ npm run user:password
 
 Enter the username and new password when prompted. Passwords are never written in plaintext to the JSON file.
 
-Open the Vite URL shown in the terminal. The Vite server proxies `/api` requests to the local API on port 3001. The dashboard starts empty; the sample client gallery is available at `http://localhost:5173/share/summer-in-the-hills`.
+Open the Vite URL shown in the terminal (`http://localhost:5174` for the UAT app). The Vite server proxies `/api` requests to the local API on port 3101. The dashboard starts empty; the sample client gallery is available at `http://localhost:5174/share/summer-in-the-hills`.
 
 To share the development site through the configured Dev Tunnel, grant the other person access in VS Code's **Ports** view (or set the tunnel's visibility to your organization). The tunnel link is not made available to other users just because they are on the same network. The current tunnel hostname is allowlisted in `vite.config.ts`; update that entry if the tunnel hostname changes. Avoid public visibility for this app.
 
@@ -153,6 +153,7 @@ SMTP_USER=photography@parivaar.co.za
 SMTP_PASSWORD=enter-this-on-the-server-only
 SMTP_FROM_EMAIL=Parivaar Photography <photography@parivaar.co.za>
 SMTP_TO_EMAIL=photography@parivaar.co.za
+DIARY_TO_EMAIL=prints@parivaar.co.za
 CONTACT_ALLOWED_ORIGINS=https://ctrlcreate94-ship-it.github.io,https://www.parivaar.co.za
 ```
 

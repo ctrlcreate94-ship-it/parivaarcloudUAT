@@ -17,7 +17,7 @@ import Database from 'better-sqlite3'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const storageRoot = path.resolve(process.env.STORAGE_PATH || path.join(root, 'data', 'storage'))
 const tempRoot = path.join(storageRoot, '.tmp')
-const defaultWatermarkPath = path.join(root, 'public', 'parivaar-watermark-white.png')
+const defaultWatermarkPath = path.join(root, 'public', 'parivaar-watermark.png')
 const dbPath = path.resolve(process.env.DATABASE_PATH || path.join(root, 'data', 'parivaar.sqlite'))
 const usersPath = path.resolve(process.env.USERS_FILE || path.join(root, 'data', 'users.json'))
 const port = Number(process.env.PORT || 3001)
@@ -118,6 +118,7 @@ db.exec(`
     description TEXT,
     event_date TEXT,
     status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','archived')),
+    visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private','public')),
     cover_photo_id TEXT,
     cover_url TEXT,
     access_code_salt TEXT,
@@ -129,7 +130,7 @@ db.exec(`
     watermark_opacity REAL NOT NULL DEFAULT 0.32,
     watermark_size TEXT NOT NULL DEFAULT 'medium',
     watermark_logo_path TEXT,
-    watermark_revision INTEGER NOT NULL DEFAULT 10,
+    watermark_revision INTEGER NOT NULL DEFAULT 11,
     is_demo INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -166,6 +167,7 @@ db.exec(`
 `)
 const galleryColumns = new Set(db.prepare('PRAGMA table_info(galleries)').all().map((column) => column.name))
 if (!galleryColumns.has('watermark_size')) db.exec("ALTER TABLE galleries ADD COLUMN watermark_size TEXT NOT NULL DEFAULT 'medium'")
+if (!galleryColumns.has('visibility')) db.exec("ALTER TABLE galleries ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private'")
 if (!galleryColumns.has('watermark_logo_path')) db.exec('ALTER TABLE galleries ADD COLUMN watermark_logo_path TEXT')
 if (!galleryColumns.has('watermark_revision')) {
   db.exec('ALTER TABLE galleries ADD COLUMN watermark_revision INTEGER NOT NULL DEFAULT 0')
@@ -330,6 +332,7 @@ function galleryRow(row) {
     description: row.description,
     event_date: row.event_date,
     status: row.status,
+    visibility: row.visibility || 'private',
     photo_count: row.is_demo ? publicDemoPhotos.length : photoCount,
     cover_url: cover ? `/api/galleries/${row.id}/photos/${cover.id}/preview?v=${encodeURIComponent(row.updated_at)}` : row.cover_url,
     cover_photo_id: row.cover_photo_id,
@@ -379,9 +382,9 @@ async function createPreview(originalPath, previewPath, gallery, width, height) 
   const logoPath = gallery.watermark_logo_path
     ? resolveStoragePath(gallery.watermark_logo_path)
     : defaultWatermarkPath
-  const logoWidth = Math.max(48, Math.round(info.width * (gallery.watermark_size === 'small' ? .10 : gallery.watermark_size === 'large' ? .24 : .17)))
+  const logoWidth = Math.max(48, Math.round(info.width * (gallery.watermark_size === 'small' ? .14 : gallery.watermark_size === 'large' ? .30 : .22)))
   const logoRaw = await sharp(logoPath).resize({ width: logoWidth, withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  const opacity = Math.max(.1, Math.min(.8, gallery.watermark_opacity)) * .5
+  const opacity = Math.max(.1, Math.min(.8, gallery.watermark_opacity))
   for (let offset = 3; offset < logoRaw.data.length; offset += logoRaw.info.channels) {
     logoRaw.data[offset] = Math.round(logoRaw.data[offset] * opacity)
   }
@@ -398,7 +401,7 @@ async function createPreview(originalPath, previewPath, gallery, width, height) 
 }
 
 async function applyWatermarkRevision() {
-  const galleries = db.prepare('SELECT * FROM galleries WHERE watermark_revision < 10').all()
+  const galleries = db.prepare('SELECT * FROM galleries WHERE watermark_revision < 11').all()
   if (galleries.length) console.info(`Refreshing watermark previews in the background for ${galleries.length} galleries.`)
   for (const gallery of galleries) {
     if (!gallery.is_demo) {
@@ -417,7 +420,7 @@ async function applyWatermarkRevision() {
         await createPreview(originalPath, resolveStoragePath(photo.preview_path), updatedGallery, photo.width, photo.height)
       }
     }
-    db.prepare('UPDATE galleries SET watermark_position = ?, watermark_revision = 10, updated_at = ? WHERE id = ?')
+    db.prepare('UPDATE galleries SET watermark_position = ?, watermark_revision = 11, updated_at = ? WHERE id = ?')
       .run('bottom-left', new Date().toISOString(), gallery.id)
   }
   if (galleries.length) console.info('Watermark preview refresh completed.')
@@ -486,7 +489,7 @@ app.post('/api/contact', writeRequestGuard, contactLimit, async (req, res) => {
   const cleanPhone = typeof phone === 'string' ? phone.trim() : ''
   const cleanNeeds = typeof needs === 'string' ? needs.trim() : ''
   const cleanMessage = typeof message === 'string' ? message.trim() : ''
-  const validNeeds = new Set(['Event photography', 'Event videography', 'Photography and videography', 'Something else — please ask'])
+  const validNeeds = new Set(['Event photography', 'Event videography', 'Photography and videography', 'Prints', 'Catering', 'The Dharma Diary', 'Something else — please ask'])
   if (!cleanName || cleanName.length > 120 || /[\r\n]/.test(cleanName)
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254
     || cleanPhone.length > 80 || !validNeeds.has(cleanNeeds)
@@ -495,11 +498,14 @@ app.post('/api/contact', writeRequestGuard, contactLimit, async (req, res) => {
   }
 
   try {
+    const isDharmaDiary = cleanNeeds === 'The Dharma Diary'
     await transporter.sendMail({
       from: process.env.SMTP_FROM_EMAIL?.trim() || 'Parivaar Photography <photography@parivaar.co.za>',
-      to: process.env.SMTP_TO_EMAIL?.trim() || 'photography@parivaar.co.za',
+      to: isDharmaDiary
+        ? (process.env.DIARY_TO_EMAIL?.trim() || 'prints@parivaar.co.za')
+        : (process.env.SMTP_TO_EMAIL?.trim() || 'photography@parivaar.co.za'),
       replyTo: cleanEmail,
-      subject: `Photography enquiry from ${cleanName}`,
+      subject: `${isDharmaDiary ? 'Dharma Diary request' : 'Photography enquiry'} from ${cleanName}`,
       text: [
         `Name: ${cleanName}`,
         `Email: ${cleanEmail}`,
@@ -564,6 +570,20 @@ app.get('/api/galleries', requireAdmin, (_req, res) => {
   res.json(rows.map(galleryRow))
 })
 
+app.get('/api/public/galleries', (_req, res) => {
+  const rows = db.prepare("SELECT * FROM galleries WHERE is_demo = 0 AND status = 'published' AND visibility = 'public' AND (expires_at IS NULL OR expires_at >= date('now')) ORDER BY event_date DESC, updated_at DESC").all()
+  res.json(rows.map((row) => ({
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    event_date: row.event_date,
+    cover_url: (() => {
+      const coverId = row.cover_photo_id || db.prepare("SELECT id FROM photos WHERE gallery_id = ? AND mime_type != 'video/mp4' ORDER BY position,id LIMIT 1").get(row.id)?.id
+      return coverId ? `/api/share/${row.slug}/photos/${coverId}/preview?v=${encodeURIComponent(row.updated_at)}` : null
+    })(),
+  })))
+})
+
 app.post('/api/galleries', requireAdmin, writeRequestGuard, (req, res) => {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : ''
   if (!title) return res.status(400).json({ error: 'A gallery title is required.' })
@@ -573,7 +593,7 @@ app.post('/api/galleries', requireAdmin, writeRequestGuard, (req, res) => {
   const slug = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`
   const now = new Date().toISOString()
   db.prepare(`INSERT INTO galleries(id,slug,title,client_name,event_date,status,watermark_position,watermark_revision,created_at,updated_at)
-    VALUES(?,?,?,?,?,'draft','bottom-left',10,?,?)`).run(
+    VALUES(?,?,?,?,?,'draft','bottom-left',11,?,?)`).run(
     id, slug, title,
     typeof req.body.client_name === 'string' ? req.body.client_name.trim().slice(0, 120) || null : null,
     validDate(req.body.event_date) ? req.body.event_date : null,
@@ -634,6 +654,11 @@ app.patch('/api/galleries/:id', requireAdmin, writeRequestGuard, galleryAccess, 
     if (!allowedStatus.includes(body.status)) return res.status(400).json({ error: 'Invalid gallery status.' })
     changes.status = body.status
   }
+  if (body.visibility !== undefined) {
+    if (!['private', 'public'].includes(body.visibility)) return res.status(400).json({ error: 'Visibility must be private or public.' })
+    changes.visibility = body.visibility
+    if (body.visibility === 'public') changes.downloads_enabled = 0
+  }
   if (body.downloads_enabled !== undefined) changes.downloads_enabled = body.downloads_enabled ? 1 : 0
   if (body.expires_at !== undefined) {
     if (!validDate(body.expires_at)) return res.status(400).json({ error: 'Expiration must use YYYY-MM-DD format.' })
@@ -673,6 +698,7 @@ app.patch('/api/galleries/:id', requireAdmin, writeRequestGuard, galleryAccess, 
       db.prepare('DELETE FROM sessions WHERE kind = ? AND gallery_id = ?').run('gallery', gallery.id)
     }
   }
+  if ((changes.visibility ?? gallery.visibility) === 'public') changes.downloads_enabled = 0
   const keys = Object.keys(changes)
   try {
     if (keys.length) {
@@ -934,7 +960,7 @@ app.get('/api/share/:slug', publicGallery, (req, res) => {
   const authorized = req.adminPreview || hasGalleryAccess(req, gallery)
   const photos = gallery.is_demo
     ? publicDemoPhotos.map((src, index) => ({ id: `demo-${index}`, src, width: 1400, height: index % 3 === 0 ? 1000 : 1600, demo: true }))
-    : db.prepare('SELECT id,width,height,mime_type FROM photos WHERE gallery_id = ? ORDER BY position,id').all(gallery.id)
+    : db.prepare(`SELECT id,width,height,mime_type FROM photos WHERE gallery_id = ? ${gallery.visibility === 'public' ? "AND mime_type != 'video/mp4'" : ''} ORDER BY position,id`).all(gallery.id)
       .map((photo) => ({
         ...photo,
         preview_url: req.adminPreview
@@ -952,9 +978,15 @@ app.get('/api/share/:slug', publicGallery, (req, res) => {
       ? req.adminPreview
         ? `/api/galleries/${gallery.id}/photos/${gallery.cover_photo_id}/preview?v=${encodeURIComponent(gallery.updated_at)}`
         : `/api/share/${gallery.slug}/photos/${gallery.cover_photo_id}/preview?v=${encodeURIComponent(gallery.updated_at)}`
-      : gallery.cover_url,
+      : gallery.visibility === 'public'
+        ? (() => {
+          const firstImage = db.prepare("SELECT id FROM photos WHERE gallery_id = ? AND mime_type != 'video/mp4' ORDER BY position,id LIMIT 1").get(gallery.id)
+          return firstImage ? `/api/share/${gallery.slug}/photos/${firstImage.id}/preview?v=${encodeURIComponent(gallery.updated_at)}` : null
+        })()
+        : gallery.cover_url,
     watermark_text: gallery.watermark_text,
-    downloads_enabled: !req.adminPreview && Boolean(gallery.downloads_enabled),
+    visibility: gallery.visibility || 'private',
+    downloads_enabled: !req.adminPreview && gallery.visibility !== 'public' && Boolean(gallery.downloads_enabled),
     access_code_enabled: Boolean(gallery.access_code_hash),
     downloads_locked: !req.adminPreview && Boolean(gallery.downloads_enabled) && (!gallery.access_code_hash || !authorized),
     preview_mode: req.adminPreview,
@@ -983,6 +1015,10 @@ app.post('/api/share/:slug/access', writeRequestGuard, codeLimit, (req, _res, ne
 
 app.get('/api/share/:slug/photos/:photoId/preview', publicGallery, async (req, res, next) => {
   const gallery = req.gallery
+  if (gallery.visibility === 'public') {
+    const requested = db.prepare('SELECT mime_type FROM photos WHERE id = ? AND gallery_id = ?').get(req.params.photoId, gallery.id)
+    if (requested?.mime_type === 'video/mp4') return res.status(403).json({ error: 'Video previews are unavailable in public galleries.' })
+  }
   if (gallery.is_demo && req.params.photoId.startsWith('demo-')) {
     const index = Number(req.params.photoId.slice(5))
     if (Number.isInteger(index) && publicDemoPhotos[index]) return res.redirect(302, publicDemoPhotos[index])
@@ -1007,6 +1043,7 @@ app.get('/api/galleries/:id/photos/:photoId/original', requireAdmin, galleryAcce
 function authorizeDownload(req, res, next) {
   const gallery = req.gallery
   if (req.adminPreview) return res.status(403).json({ error: 'Downloads are unavailable in photographer preview mode.' })
+  if (gallery.visibility === 'public') return res.status(403).json({ error: 'Downloads are disabled for public galleries.' })
   if (!gallery.downloads_enabled) return res.status(403).json({ error: 'Downloads have been turned off for this gallery.' })
   if (!gallery.access_code_hash) return res.status(403).json({ error: 'The photographer has not set an access code for secure downloads yet.' })
   if (!hasGalleryAccess(req, gallery)) return res.status(401).json({ error: 'Enter the gallery access code before downloading originals.' })

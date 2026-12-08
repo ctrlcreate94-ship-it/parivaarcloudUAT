@@ -20,8 +20,15 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       host: '0.0.0.0',
-      allowedHosts: ['jrbt4dsb-5173.inc1.devtunnels.ms', '192.168.68.105'],
+      port: 5174,
+      strictPort: true,
+      allowedHosts: ['jrbt4dsb-5173.inc1.devtunnels.ms', 'jrbt4dsb-5174.inc1.devtunnels.ms', '192.168.68.105'],
       proxy: { '/api': apiProxy },
+    },
+    preview: {
+      host: '127.0.0.1',
+      port: 4174,
+      strictPort: true,
     },
   }
 })

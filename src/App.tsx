@@ -17,6 +17,7 @@ import {
   FileImage,
   Filter,
   FolderHeart,
+  Globe2,
   HardDrive,
   Grid2X2,
   ImagePlus,
@@ -36,7 +37,7 @@ import {
   ZoomOut,
   X,
 } from 'lucide-react'
-import type { Gallery, GalleryPhoto, GallerySizeStats, PublicGallery, StorageStats } from './types'
+import type { Gallery, GalleryPhoto, GallerySizeStats, PublicGallery, PublicGalleryCard, StorageStats } from './types'
 import { api, uploadPhotos } from './api'
 import './App.css'
 
@@ -76,12 +77,13 @@ function getShareSlug() {
 
 function App() {
   const [shareSlug, setShareSlug] = useState(getShareSlug)
+  const [publicDirectory, setPublicDirectory] = useState(() => window.location.pathname === '/galleries')
   const [admin, setAdmin] = useState<string | null>(null)
   const [galleries, setGalleries] = useState<Gallery[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [activeView, setActiveView] = useState<View>('Galleries')
   const [dialog, setDialog] = useState<Dialog>(null)
-  const [loading, setLoading] = useState(() => !getShareSlug())
+  const [loading, setLoading] = useState(() => !getShareSlug() && window.location.pathname !== '/galleries')
   const [error, setError] = useState('')
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null)
   const [storageLoading, setStorageLoading] = useState(true)
@@ -98,7 +100,10 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const handlePopState = () => setShareSlug(getShareSlug())
+    const handlePopState = () => {
+      setShareSlug(getShareSlug())
+      setPublicDirectory(window.location.pathname === '/galleries')
+    }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
@@ -129,7 +134,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (shareSlug) return
+    if (shareSlug || publicDirectory) return
     let active = true
     api<{ username: string }>('/api/auth/me')
       .then(async (result) => {
@@ -148,13 +153,13 @@ function App() {
     return () => {
       active = false
     }
-  }, [shareSlug, refreshStorage])
+  }, [shareSlug, publicDirectory, refreshStorage])
 
   useEffect(() => {
-    if (!admin || shareSlug) return
+    if (!admin || shareSlug || publicDirectory) return
     const interval = window.setInterval(() => { void refreshStorage() }, 60_000)
     return () => window.clearInterval(interval)
-  }, [admin, shareSlug, refreshStorage])
+  }, [admin, shareSlug, publicDirectory, refreshStorage])
 
   const openShare = (slug: string) => {
     window.history.pushState({}, '', `/share/${slug}`)
@@ -166,6 +171,7 @@ function App() {
   }
 
   if (shareSlug) return <ClientGallery key={`${shareSlug}:${window.location.search}`} slug={shareSlug} preview={window.location.search.includes('preview=1')} />
+  if (publicDirectory) return <PublicGalleryDirectory />
   if (loading) return <div className="boot-screen"><Brand /><span>Opening your studio…</span></div>
   if (!admin) {
     return (
@@ -266,6 +272,28 @@ function App() {
       {dialog === 'upload' && currentGallery && <UploadModal gallery={currentGallery} onClose={() => setDialog(null)} onUpload={doUpload} />}
     </div>
   )
+}
+
+function PublicGalleryDirectory() {
+  const [galleries, setGalleries] = useState<PublicGalleryCard[]>([])
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api<PublicGalleryCard[]>('/api/public/galleries')
+      .then(setGalleries)
+      .catch((cause: Error) => setError(cause.message || 'Could not load public galleries.'))
+  }, [])
+  return <main className="public-directory">
+    <header className="public-directory-header"><Brand onClick={() => window.location.assign('/')} /><a href="/galleries"><Globe2 size={15} /> Public galleries</a></header>
+    <section className="public-directory-content"><div className="eyebrow">PARIVAAR PHOTOGRAPHY</div><h1>Stories to share</h1><p>Browse the galleries made public by our photographers. Every photo preview carries its watermark.</p>
+      {error && <div className="client-error"><p>{error}</p></div>}
+      {!error && galleries.length === 0 && <p className="public-directory-empty">No public galleries are available right now.</p>}
+      <div className="public-directory-grid">{galleries.map((gallery) => <a className="public-gallery-card" href={`/share/${encodeURIComponent(gallery.slug)}`} key={gallery.slug}>
+        <div className="public-gallery-cover">{gallery.cover_url ? <img src={gallery.cover_url} alt="" /> : <div className="public-gallery-cover-empty"><FileImage size={28} /></div>}<span><Globe2 size={13} /> PUBLIC</span></div>
+        <h2>{gallery.title}</h2><p>{gallery.event_date ? new Date(`${gallery.event_date}T00:00:00`).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) : gallery.description || 'View this photo story'}</p>
+      </a>)}</div>
+      <p className="public-directory-note">Previews are watermarked. Downloads are disabled for public galleries.</p>
+    </section>
+  </main>
 }
 
 function Brand({ onClick }: { onClick?: () => void } = {}) {
@@ -412,11 +440,12 @@ function GalleryEditor({ gallery, onBack, onUpdate, onUpload, onShare, onDelete,
           <label className="form-field">Event date<input type="date" key={`${gallery.id}-date`} defaultValue={gallery.event_date ?? ''} onBlur={(event) => event.target.value !== (gallery.event_date ?? '') && save({ event_date: event.target.value || null })} /></label>
         </section>
         <section className="settings-card"><div className="settings-card-head"><div className="settings-icon"><LockKeyhole size={17} /></div><div><h3>Privacy & access</h3><p>Keep this story just between you and your client.</p></div></div>
-          <Toggle label="Publish gallery" detail="Published galleries can be viewed using their private link." checked={gallery.status === 'published'} onChange={(checked) => save({ status: checked ? 'published' : 'draft' })} />
+          <Toggle label="Publish gallery" detail="Published galleries can be viewed with the gallery link." checked={gallery.status === 'published'} onChange={(checked) => save({ status: checked ? 'published' : 'draft' })} />
+          <Toggle label="Public gallery" detail={gallery.visibility === 'public' ? 'Anyone can find and view this published gallery at /galleries.' : 'Private galleries stay off the public gallery page.'} checked={gallery.visibility === 'public'} onChange={(checked) => save({ visibility: checked ? 'public' : 'private' })} />
           <label className="form-field">Client access code <span className="field-note">Required to unlock unwatermarked downloads</span><div className="password-field"><input type={codeVisible ? 'text' : 'password'} value={code} onChange={(event) => setCode(event.target.value)} placeholder={gallery.access_code_enabled ? '•••••••• (code is set)' : 'Set a private access code'} /><button type="button" className="icon-button" onClick={() => setCodeVisible(!codeVisible)} aria-label={codeVisible ? 'Hide access code' : 'Show access code'}>{codeVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></div></label>
           <div className="access-code-actions"><button className="text-button" disabled={!code} onClick={async () => { if (await save({ access_code: code }, 'Access code updated')) setCode('') }}>Save access code</button>{gallery.access_code_enabled && <button className="text-button remove-code" onClick={() => window.confirm('Remove this gallery access code? Original downloads will remain unavailable until a code is set.') && void save({ access_code: null }, 'Access code removed')}>Remove access code</button>}</div>
           <label className="form-field">Gallery expires on <span className="field-note">Leave empty for no expiration</span><input type="date" key={`${gallery.id}-expires`} defaultValue={gallery.expires_at?.slice(0, 10) ?? ''} onBlur={(event) => event.target.value !== (gallery.expires_at?.slice(0, 10) ?? '') && save({ expires_at: event.target.value || null })} /></label>
-          <Toggle label="Allow downloads" detail="Originals are available after the client enters their access code." checked={gallery.downloads_enabled} onChange={(checked) => save({ downloads_enabled: checked })} />
+          <Toggle label="Allow downloads" detail={gallery.visibility === 'public' ? 'Public galleries are view only. Watermarked previews stay on.' : 'Originals are available after the client enters their access code.'} checked={gallery.visibility === 'public' ? false : gallery.downloads_enabled} disabled={gallery.visibility === 'public'} onChange={(checked) => save({ downloads_enabled: checked })} />
         </section>
         <section className="settings-card"><div className="settings-card-head"><div className="settings-icon"><Eye size={17} /></div><div><h3>Preview watermark</h3><p>Your originals are never altered.</p></div></div>
           <div className="watermark-logo-row"><div><strong>Studio logo</strong><span>{gallery.watermark_logo_enabled ? 'A custom logo is applied to previews.' : 'The Parivaar logo is applied by default.'}</span></div><label className="button button-outline logo-upload">{gallery.watermark_logo_enabled ? 'Replace logo' : 'Upload custom logo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const form = new FormData(); form.append('logo', file); try { await api(`/api/galleries/${gallery.id}/watermark-logo`, { method: 'POST', body: form }); await onRefresh() } catch (cause) { setPhotoError(cause instanceof Error ? cause.message : 'Could not upload watermark logo') } event.target.value = '' }} /></label>{gallery.watermark_logo_enabled && <button className="text-button remove-logo" onClick={async () => { try { await api(`/api/galleries/${gallery.id}/watermark-logo`, { method: 'DELETE' }); await onRefresh() } catch (cause) { setPhotoError(cause instanceof Error ? cause.message : 'Could not restore default watermark') } }}>Use default</button>}</div>
@@ -425,7 +454,7 @@ function GalleryEditor({ gallery, onBack, onUpdate, onUpload, onShare, onDelete,
         </section>
         <section className="settings-card danger-zone"><div><h3>Delete gallery</h3><p>This also permanently removes the original files.</p></div><button className="button button-danger" onClick={onDelete}>Delete gallery</button></section>
       </div>
-      <aside className="settings-aside"><div className="share-card"><div className="eyebrow">CLIENT EXPERIENCE</div><div className="share-cover"><img src={gallery.cover_url ?? demoPhotos[0]} alt="" /><span className="cover-caption">{gallery.title}</span></div><p>Share a private link to this gallery with your client.</p><button className="button button-dark button-full" onClick={copyShareLink}><Copy size={15} /> {copied ? 'Link copied' : 'Copy private link'}</button><button className="preview-link" onClick={onShare}><Eye size={14} /> Preview client gallery</button><div className="share-url">{window.location.origin}/share/{gallery.slug}</div></div><div className="security-note"><ShieldCheck size={17} /><span><strong>Private by design</strong><br />Original files are never exposed by public URLs.</span></div></aside>
+      <aside className="settings-aside"><div className="share-card"><div className="eyebrow">CLIENT EXPERIENCE</div><div className="share-cover"><img src={gallery.cover_url ?? demoPhotos[0]} alt="" /><span className="cover-caption">{gallery.title}</span></div><p>{gallery.visibility === 'public' ? 'This gallery is listed for anyone to find and view.' : 'Share the private link to let your client view this gallery.'}</p><button className="button button-dark button-full" onClick={copyShareLink}><Copy size={15} /> {copied ? 'Link copied' : gallery.visibility === 'public' ? 'Copy gallery link' : 'Copy private link'}</button>{gallery.visibility === 'public' && <a className="preview-link" href="/galleries"><Globe2 size={14} /> View public gallery page</a>}<button className="preview-link" onClick={onShare}><Eye size={14} /> Preview client gallery</button><div className="share-url">{window.location.origin}/share/{gallery.slug}</div></div><div className="security-note"><ShieldCheck size={17} /><span><strong>{gallery.visibility === 'public' ? 'Watermarked previews' : 'Private by design'}</strong><br />Original files are never exposed by public URLs.</span></div></aside>
     </div>}
     {activePhoto && viewingPhoto !== null && <div className="lightbox editor-photo-lightbox" role="dialog" aria-modal="true" aria-label={`Media preview: ${activePhoto.original_name}`} onClick={(event) => event.target === event.currentTarget && setViewingPhoto(null)}><button className="lightbox-close" onClick={() => setViewingPhoto(null)} aria-label="Close preview"><X size={22} /></button>{photos.length > 1 && <><button className="lightbox-arrow previous" onClick={() => setViewingPhoto((viewingPhoto - 1 + photos.length) % photos.length)} aria-label="Previous item"><ChevronLeft size={25} /></button><button className="lightbox-arrow next" onClick={() => setViewingPhoto((viewingPhoto + 1) % photos.length)} aria-label="Next item"><ChevronRight size={25} /></button></>}<div className="lightbox-image-wrap">{activePhoto.mime_type === 'video/mp4' ? <video key={activePhoto.id} className="media-viewer-video" src={activePhoto.preview_url} controls playsInline /> : <FadeImage key={activePhoto.id} className="editor-viewer-image" src={activePhoto.preview_url} alt={activePhoto.original_name} />}</div><div className="lightbox-caption"><span>{String(viewingPhoto + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}</span><span>{activePhoto.original_name}</span></div></div>}
   </section>
@@ -436,8 +465,8 @@ function FadeImage({ src, alt, className = '', loading }: { src: string; alt: st
   return <img className={`photo-fade-image${loaded ? ' is-loaded' : ''}${className ? ` ${className}` : ''}`} src={src} alt={alt} loading={loading} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
 }
 
-function Toggle({ label, detail, checked, onChange }: { label: string; detail: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <div className="toggle-row"><div><strong>{label}</strong><p>{detail}</p></div><button type="button" role="switch" aria-checked={checked} className={`switch ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)}><span /></button></div>
+function Toggle({ label, detail, checked, onChange, disabled = false }: { label: string; detail: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
+  return <div className={`toggle-row${disabled ? ' is-disabled' : ''}`}><div><strong>{label}</strong><p>{detail}</p></div><button type="button" role="switch" aria-checked={checked} aria-disabled={disabled} disabled={disabled} className={`switch ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)}><span /></button></div>
 }
 
 function CreateGalleryModal({ onClose, onCreate }: { onClose: () => void; onCreate: (input: Record<string, unknown>) => Promise<void> }) {
@@ -509,7 +538,7 @@ function Login({ onLogin, error: appError }: { onLogin: (username: string) => vo
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign in failed') }
     finally { setBusy(false) }
   }
-  return <div className="login-screen"><div className="login-visual"><img src={demoPhotos[1]} alt="" /><div className="login-visual-shade" /><Brand /><div className="login-quote"><span>FOR THE DAYS YOU'LL</span><h2>Remember<br />for a lifetime.</h2><p>Every story deserves a beautiful place to live.</p></div><div className="login-visual-credit">AN INDEPENDENT PHOTOGRAPHY STUDIO</div></div><div className="login-form-side"><div className="login-form-wrap"><Brand /><div className="eyebrow">WELCOME BACK</div><h1>Your studio,<br />just as you left it.</h1><p className="login-intro">Sign in to curate, share, and deliver your client galleries.</p><form onSubmit={submit}><label className="form-field">Studio username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label><label className="form-field">Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{(error || appError) && <div className="inline-error" role="alert">{error || appError}</div>}<button className="button button-dark button-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in to your studio'} <ArrowRight size={16} /></button></form><div className="login-foot"><ShieldCheck size={15} /> Your photographs stay on your server.</div></div><div className="login-copyright">© 2026 PARIVAAR PHOTOGRAPHY · MADE WITH CARE</div></div></div>
+  return <div className="login-screen"><div className="login-visual"><img className="login-background-image" src="/parivaar-login-background.jpg" alt="" /><h2 className="login-studio-title"><span>Parivaar</span><span>Studio</span></h2><div className="login-visual-shade" /><Brand /><div className="login-quote"><span>FOR THE DAYS YOU'LL</span><h2>Remember<br />for a lifetime.</h2><p>Every story deserves a beautiful place to live.</p></div><div className="login-visual-credit">AN INDEPENDENT PHOTOGRAPHY STUDIO</div></div><div className="login-form-side"><div className="login-form-wrap"><Brand /><div className="eyebrow">WELCOME BACK</div><h1>Your studio,<br />just as you left it.</h1><p className="login-intro">Sign in to curate, share, and deliver your client galleries.</p><form onSubmit={submit}><label className="form-field">Studio username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label><label className="form-field">Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{(error || appError) && <div className="inline-error" role="alert">{error || appError}</div>}<button className="button button-dark button-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in to your studio'} <ArrowRight size={16} /></button></form><div className="login-foot"><ShieldCheck size={15} /> Your photographs stay on your server.</div></div><div className="login-copyright">© 2026 PARIVAAR PHOTOGRAPHY · MADE WITH CARE</div></div></div>
 }
 
 function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
@@ -599,7 +628,7 @@ function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
   const activePhoto = lightbox === null ? null : photos[lightbox]
   return <div className="client-page">
     {data.preview_mode && <div className="client-preview-banner"><Eye size={14} /> Photographer preview <span>Only you can see this unpublished client view.</span></div>}
-    <header className="client-header"><Brand onClick={() => window.location.assign('/')} /><div className="client-header-center"><span>A PHOTO STORY FOR</span><strong>{data.client_name || 'You'}</strong></div><div className="client-header-right"><span className="client-secure"><ShieldCheck size={15} /> Private collection</span>{data.downloads_enabled && <button className="client-download" onClick={() => data.downloads_locked ? setRequireDownloadCode(true) : download()}><Download size={15} /> Download all</button>}</div></header>
+    <header className="client-header">{data.visibility === 'public' ? <Brand /> : <Brand onClick={() => window.location.assign('/')} />}<div className="client-header-center"><span>A PHOTO STORY FOR</span><strong>{data.client_name || 'You'}</strong></div><div className="client-header-right">{data.visibility === 'public' && <span className="client-secure"><ShieldCheck size={15} /> Public collection</span>}{data.visibility !== 'public' && <span className="client-secure"><ShieldCheck size={15} /> Private collection</span>}{data.downloads_enabled && <button className="client-download" onClick={() => data.downloads_locked ? setRequireDownloadCode(true) : download()}><Download size={15} /> Download all</button>}</div></header>
     <section className="client-hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(17,18,16,.12),rgba(17,18,16,.16) 38%,rgba(17,18,16,.62)),url("${data.cover_url || photos.find((photo) => photo.mime_type !== 'video/mp4')?.src || demoPhotos[0]}")` }}>
       <div className="client-hero-caption"><div className="eyebrow">A COLLECTION BY PARIVAAR Photography</div><h1>{data.title}</h1><p>{data.event_date ? new Date(`${data.event_date}T00:00:00`).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) : data.description || 'The little moments that become everything.'}</p><a href="#collection" className="hero-scroll">EXPLORE THE COLLECTION <ArrowDown size={14} /></a></div>
     </section>
@@ -607,7 +636,7 @@ function ClientGallery({ slug, preview }: { slug: string; preview: boolean }) {
       {error && <div className="client-feedback" role="status">{error}<button onClick={() => setError('')} aria-label="Dismiss"><X size={15} /></button></div>}
       {photos.length ? <div className="client-photo-grid">{photos.map((photo, index) => <button className={`client-photo tile-${index % 6}`} key={photo.id} onClick={() => { setZoomed(false); setLightbox(index) }}>{photo.mime_type === 'video/mp4' ? <video src={photo.src} preload="metadata" muted playsInline /> : <FadeImage src={photo.src} alt={`Gallery item ${index + 1}`} loading={index > 2 ? 'lazy' : 'eager'} />}{photo.mime_type === 'video/mp4' && <span className="video-badge">VIDEO</span>}{photo.demo && <span className="client-watermark" />}<span className="photo-open"><Eye size={16} /></span></button>)}</div> : <div className="upload-empty"><FileImage size={28} /><h3>Your collection is being prepared</h3><p>There aren't any photographs or videos in this gallery just yet.</p></div>}
     </section>
-    <footer className="client-footer"><div className="client-footer-top"><Brand onClick={() => window.location.assign('/')} /><span>Photographed with care. Delivered with love.</span><button className="back-to-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>BACK TO TOP <ArrowUp size={13} /></button></div><p className="client-footer-notice">Previews are watermarked to protect the originals.<br />{data.downloads_enabled ? 'Unwatermarked downloads are available.' : 'Downloads are disabled for this collection.'}</p></footer>
+    <footer className="client-footer"><div className="client-footer-top">{data.visibility === 'public' ? <Brand /> : <Brand onClick={() => window.location.assign('/')} />}<span>Photographed with care. Delivered with love.</span><button className="back-to-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>BACK TO TOP <ArrowUp size={13} /></button></div><p className="client-footer-notice">Previews are watermarked to protect the originals.<br />{data.downloads_enabled ? 'Unwatermarked downloads are available.' : 'Downloads are disabled for this collection.'}</p></footer>
     {activePhoto && lightbox !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Gallery media viewer"><button className="lightbox-close" onClick={() => setLightbox(null)} aria-label="Close preview"><X size={22} /></button><button className="lightbox-arrow previous" onClick={() => { setZoomed(false); setLightbox((lightbox - 1 + photos.length) % photos.length) }} aria-label="Previous item"><ChevronLeft size={25} /></button><div className="lightbox-image-wrap">{activePhoto.mime_type === 'video/mp4' ? <video key={activePhoto.id} className="media-viewer-video" src={activePhoto.full_src} controls autoPlay playsInline /> : <><FadeImage key={activePhoto.id} className={zoomed ? 'is-zoomed' : ''} src={activePhoto.full_src} alt={`Gallery photograph ${lightbox + 1}`} />{activePhoto.demo && <span className="lightbox-watermark" />}</>}</div><button className="lightbox-arrow next" onClick={() => { setZoomed(false); setLightbox((lightbox + 1) % photos.length) }} aria-label="Next item"><ChevronRight size={25} /></button><div className="lightbox-caption"><span>{String(lightbox + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}</span>{activePhoto.mime_type !== 'video/mp4' && <button className="zoom-toggle" onClick={() => setZoomed((current) => !current)} aria-label={zoomed ? 'Zoom out' : 'Zoom in'}>{zoomed ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoomed ? 'Zoom out' : 'Zoom in'}</button>}{data.downloads_enabled && <button onClick={() => data.downloads_locked ? setRequireDownloadCode(true) : download(activePhoto.id)}><Download size={15} /> Download original</button>}</div></div>}
     {requireDownloadCode && <div className="modal-backdrop download-gate-backdrop"><div className="modal download-gate" role="dialog" aria-modal="true"><button className="modal-close" onClick={() => setRequireDownloadCode(false)} aria-label="Close"><X size={18} /></button><div className="modal-body"><div className="access-lock"><KeyRound size={21} /></div><div className="eyebrow">ORIGINAL DOWNLOADS</div><h2>{data.access_code_enabled ? 'Unlock your photographs' : 'Downloads are being prepared'}</h2><p>{data.access_code_enabled ? 'Enter your gallery code to unlock unwatermarked originals. Previews remain watermarked to protect the photographer’s work.' : 'The photographer has not set up a secure gallery code for original downloads yet. Please check back soon.'}</p>{data.access_code_enabled && <form onSubmit={unlock}><label className="form-field">Gallery access code<input autoFocus type="password" value={code} onChange={(event) => setCode(event.target.value)} placeholder="Your private code" /></label>{error && <div className="inline-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="button button-outline" onClick={() => setRequireDownloadCode(false)}>Not now</button><button className="button button-dark" disabled={submitting}>{submitting ? 'Checking…' : 'Unlock downloads'} <ArrowRight size={15} /></button></div></form>}{!data.access_code_enabled && <div className="modal-actions"><button className="button button-dark" onClick={() => setRequireDownloadCode(false)}>Got it</button></div>}</div></div></div>}
   </div>

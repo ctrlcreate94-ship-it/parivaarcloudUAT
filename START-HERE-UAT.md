@@ -8,11 +8,11 @@ Requirements: Node.js 22.18+ and npm.
 
 1. In the VS Code terminal, run `npm ci` once.
 2. Run `npm run dev`.
-3. Open `http://localhost:5173`.
+3. Open `http://localhost:5174`.
 4. Set a password of your choice from the VS Code terminal with `npm run user:password`. Enter `parivaar` for the username, then enter and confirm your chosen password. Password input is hidden.
 5. Sign in with username `parivaar` and the password you just set.
 
-The local API runs at `127.0.0.1:3101`; Vite runs at `127.0.0.1:5173`. Test uploads and database changes stay in this folder's `data` directory. Use test photographs here.
+The local API runs at `127.0.0.1:3101`; Vite runs at `127.0.0.1:5174`. The Parivaar Photography Website UAT uses ports `5173` (Vite) and `3001` (API), so both UAT apps can run at the same time. Test uploads and database changes stay in this folder's `data` directory. Use test photographs here.
 
 You can also start the app in VS Code with **Terminal → Run Task → Run Parivaar Cloud UAT**.
 

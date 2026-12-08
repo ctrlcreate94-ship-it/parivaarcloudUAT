@@ -2,26 +2,28 @@
 
 :root {
   font-family: 'DM Sans', sans-serif;
-  color: #242820;
-  background: #f5f2ea;
+  color: #17243b;
+  background: #fffdf9;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
   font-weight: 400;
-  --ink: #242820;
-  --muted: #73756a;
-  --line: rgba(36, 40, 32, 0.18);
-  --paper: #f5f2ea;
-  --canvas: #f5f2ea;
-  --paper-deep: #ece9ef;
-  --olive: #304638;
-  --olive-dark: #263a2e;
-  --green: #304638;
-  --green-light: #687b69;
-  --purple: #76538d;
-  --purple-light: #cbb8df;
+  --ink: #17243b;
+  --muted: #62718a;
+  --line: rgba(23, 60, 89, 0.15);
+  --paper: #fffdf9;
+  --canvas: #fffdf9;
+  --paper-deep: #edf4ff;
+  --olive: #173c59;
+  --olive-dark: #122e46;
+  --green: #173c59;
+  --green-light: #087f91;
+  --purple: #6026a6;
+  --purple-light: #c7a9f2;
+  --gold: #e6a916;
+  --peacock-blue: #1469cf;
   --serif: 'Playfair Display', Georgia, serif;
 }
 
@@ -31,7 +33,7 @@ body { margin: 0; min-width: 320px; min-height: 100vh; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 2px solid var(--purple);
+  outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
 ::selection { color: var(--paper); background: var(--green); }

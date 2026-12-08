@@ -4,13 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n API,WEB \"node server/index.mjs\" \"vite --host 127.0.0.1 --port 5173 --strictPort\"",
+    "dev": "concurrently -k -n API,WEB \"node server/index.mjs\" \"vite --host 127.0.0.1 --port 5174 --strictPort\"",
     "start": "node server/index.mjs",
     "user:add": "node scripts/add-user.mjs",
     "user:password": "node scripts/add-user.mjs --reset-password",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview --host 127.0.0.1 --port 4174 --strictPort"
   },
   "dependencies": {
     "better-sqlite3": "^13.1.1",

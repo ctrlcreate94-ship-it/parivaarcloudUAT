@@ -29,6 +29,7 @@ export interface Gallery {
   description: string | null
   event_date: string | null
   status: 'draft' | 'published' | 'archived'
+  visibility: 'private' | 'public'
   photo_count: number
   cover_url: string | null
   cover_photo_id: string | null
@@ -54,6 +55,7 @@ export interface PublicGallery {
   event_date: string | null
   cover_url: string | null
   watermark_text: string
+  visibility?: 'private' | 'public'
   downloads_enabled: boolean
   downloads_locked: boolean
   access_code_enabled: boolean
@@ -68,4 +70,12 @@ export interface PublicGallery {
     demo?: boolean
     mime_type?: string
   }>
+}
+
+export interface PublicGalleryCard {
+  slug: string
+  title: string
+  description: string | null
+  event_date: string | null
+  cover_url: string | null
 }
