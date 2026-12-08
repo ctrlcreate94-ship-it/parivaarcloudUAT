@@ -857,3 +857,39 @@
 @keyframes client-download-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .client-download-status, .client-download-status__track > span { animation-duration: 1ms; transition-duration: 1ms; } }
 
+.login-progress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0 4px;
+  padding: 15px 17px;
+  border: 1px solid rgba(11, 76, 98, .16);
+  border-radius: 14px;
+  color: #18343c;
+  background: linear-gradient(110deg, rgba(71, 32, 61, .055), rgba(11, 76, 98, .065) 55%, rgba(22, 92, 94, .08));
+  animation: login-progress-arrive 240ms ease-out both;
+}
+.login-progress-ring {
+  position: relative;
+  display: block;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #47203d 0deg, #0b4c62 125deg, #165c5e 250deg, rgba(22, 92, 94, .14) 251deg 360deg);
+  animation: login-progress-spin 1s linear infinite;
+}
+.login-progress-ring::after {
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  background: #fff;
+  content: "";
+}
+.login-progress > span:last-child { display: grid; gap: 3px; }
+.login-progress strong { font-size: 13px; font-weight: 650; }
+.login-progress small { color: #64767a; font-size: 12px; }
+@keyframes login-progress-spin { to { transform: rotate(360deg); } }
+@keyframes login-progress-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .login-progress, .login-progress-ring { animation-duration: 2s; animation-iteration-count: 1; } }
+
