@@ -216,11 +216,10 @@ function App() {
     }
   }
 
-  const doUpload = async (id: string, files: FileList, progress: (value: number) => void) => {
+  const doUpload = async (id: string, files: File[], progress: (value: number) => void) => {
     const updated = await uploadPhotos(id, files, progress)
     setGalleries((rows) => rows.map((row) => row.id === id ? updated : row))
     await refreshStorage()
-    setDialog(null)
   }
 
   return (
@@ -485,18 +484,32 @@ function CreateGalleryModal({ onClose, onCreate }: { onClose: () => void; onCrea
   return <Modal onClose={onClose}><form onSubmit={submit} className="modal-body"><div className="modal-kicker"><FolderHeart size={16} /> NEW STORY</div><h2>Create a gallery</h2><p>Set the scene now. You can add photos and share it whenever it's ready.</p><label className="form-field">Gallery title<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Maya & Arjun — The Wedding" /></label><label className="form-field">Client name <span className="field-note">Optional</span><input value={client} onChange={(event) => setClient(event.target.value)} placeholder="Who is this collection for?" /></label><label className="form-field">Event date <span className="field-note">Optional</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>{error && <div className="inline-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button className="button button-dark" disabled={busy}>{busy ? 'Creating…' : 'Create gallery'} <ArrowRight size={15} /></button></div></form></Modal>
 }
 
-function UploadModal({ gallery, onClose, onUpload }: { gallery: Gallery; onClose: () => void; onUpload: (id: string, files: FileList, progress: (value: number) => void) => Promise<void> }) {
-  const [files, setFiles] = useState<FileList | null>(null)
+function UploadModal({ gallery, onClose, onUpload }: { gallery: Gallery; onClose: () => void; onUpload: (id: string, files: File[], progress: (value: number) => void) => Promise<void> }) {
+  const [files, setFiles] = useState<File[]>([])
+  const [isDragging, setIsDragging] = useState(false)
   const [progress, setProgress] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const submit = async () => {
-    if (!files?.length) { setError('Choose at least one JPEG, PNG, WebP, or MP4 file.'); return }
-    setBusy(true)
-    try { await onUpload(gallery.id, files, setProgress) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Upload failed'); setBusy(false) }
+  const [successCount, setSuccessCount] = useState<number | null>(null)
+  const addFiles = (selection: FileList | null) => {
+    if (!selection?.length) return
+    setFiles((current) => [...current, ...Array.from(selection)])
+    setError('')
   }
-  return <Modal onClose={onClose}><div className="modal-body"><div className="modal-kicker"><ImagePlus size={16} /> ADD TO GALLERY</div><h2>Bring your media in</h2><p>{gallery.title} · Originals stay on your own server.</p><label className="drop-zone"><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,.mp4" multiple onChange={(event) => setFiles(event.target.files)} /><div className="drop-icon"><Upload size={22} /></div><strong>{files?.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose photos or videos'}</strong><span>JPEG, PNG, WebP or MP4 · size limited by available server storage</span>{files?.length ? <span className="file-names">{Array.from(files).slice(0, 3).map((file) => file.name).join(' · ')}</span> : <span className="drop-choose">Browse files</span>}</label>{busy && <div className="progress-wrap"><div className="progress-label"><span>Uploading media and making previews</span><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>}{error && <div className="inline-error" role="alert">{error}</div>}<div className="upload-privacy"><ShieldCheck size={15} /> Photo previews are watermarked; video originals remain untouched.</div><div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-dark" onClick={submit} disabled={busy}>{busy ? 'Uploading…' : 'Upload media'} <ArrowUp size={15} /></button></div></div></Modal>
+  const submit = async () => {
+    if (!files.length) { setError('Choose at least one JPEG, PNG, WebP, or MP4 file.'); return }
+    setBusy(true)
+    setError('')
+    try {
+      await onUpload(gallery.id, files, setProgress)
+      setSuccessCount(files.length)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Upload failed')
+      setBusy(false)
+    }
+  }
+  if (successCount !== null) return <Modal onClose={onClose}><div className="modal-body upload-success-state"><div className="upload-success-mark"><Check size={25} /></div><div className="modal-kicker">UPLOAD COMPLETE</div><h2>{successCount} {successCount === 1 ? 'item' : 'items'} uploaded</h2><p>Successfully added to {gallery.title}.</p><div className="modal-actions"><button className="button button-dark" onClick={onClose}>Done <ArrowRight size={15} /></button></div></div></Modal>
+  return <Modal onClose={onClose}><div className="modal-body"><div className="modal-kicker"><ImagePlus size={16} /> ADD TO GALLERY</div><h2>Bring your media in</h2><p>{gallery.title} · Originals stay on your own server.</p><label className={`drop-zone${isDragging ? ' is-dragging' : ''}`} onDragEnter={(event) => { event.preventDefault(); if (!busy) setIsDragging(true) }} onDragOver={(event) => { event.preventDefault(); if (!busy) event.dataTransfer.dropEffect = 'copy' }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false) }} onDrop={(event) => { event.preventDefault(); setIsDragging(false); if (!busy) addFiles(event.dataTransfer.files) }}><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,.mp4" multiple disabled={busy} onChange={(event) => { addFiles(event.currentTarget.files); event.currentTarget.value = '' }} /><div className="drop-icon"><Upload size={22} /></div><strong aria-live="polite">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose photos or videos'}</strong><span>{files.length ? 'Choose more files to add to this selection.' : 'JPEG, PNG, WebP or MP4 · size limited by available server storage'}</span><span className="drop-choose">{files.length ? 'Browse more files' : 'Browse files'}</span></label>{files.length > 0 && <ul className="upload-file-list" aria-label="Selected media">{files.map((file, index) => <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`}><span title={file.name}>{file.name}</span><button type="button" onClick={() => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))} disabled={busy}>Remove</button></li>)}</ul>}{busy && <div className="progress-wrap"><div className="progress-label"><span>Uploading media and making previews</span><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>}{error && <div className="inline-error" role="alert">{error}</div>}<div className="upload-privacy"><ShieldCheck size={15} /> Photo previews are watermarked; video originals remain untouched.</div><div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-dark" onClick={submit} disabled={busy}>{busy ? 'Uploading…' : 'Upload media'} <ArrowUp size={15} /></button></div></div></Modal>
 }
 
 function GallerySizeModal({ gallery, onClose }: { gallery: Gallery; onClose: () => void }) {

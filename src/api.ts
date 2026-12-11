@@ -14,7 +14,7 @@ export async function api<T = void>(url: string, options: RequestOptions = {}): 
 
 export function uploadPhotos(
   galleryId: string,
-  files: FileList,
+  files: File[],
   onProgress: (progress: number) => void,
 ): Promise<import('./types').Gallery> {
   const batchSize = 10

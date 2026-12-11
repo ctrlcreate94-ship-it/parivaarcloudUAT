@@ -239,12 +239,28 @@
 .gallery-size-loading { margin-top: 20px !important; }
 .drop-zone { position: relative; min-height: 174px; margin-top: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 17px; border: 1px dashed #cdd2c6; border-radius: 4px; background: #fafbf8; cursor: pointer; text-align: center; }
 .drop-zone:hover { border-color: #899780; background: #f7f9f4; }
+.drop-zone.is-dragging { border-color: #718067; background: #f0f4ec; box-shadow: inset 0 0 0 1px #718067; }
 .drop-zone input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .drop-icon { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 8px; border-radius: 50%; color: #76836d; background: #edf0e9; }
 .drop-zone strong { font: 500 15px var(--serif); }
 .drop-zone span { margin-top: 5px; color: #989b92; font-size: 8px; }
 .drop-zone .drop-choose { color: #718067; font-weight: 600; text-decoration: underline; }
 .drop-zone .file-names { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-file-list { display: grid; gap: 5px; max-height: 128px; overflow-y: auto; margin: 9px 0 0; padding: 0; list-style: none; }
+.upload-file-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 6px 9px; border: 1px solid #eceee8; border-radius: 3px; color: #72776e; font-size: 9px; }
+.upload-file-list li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-file-list button { flex: 0 0 auto; padding: 3px 0 3px 6px; border: 0; color: #8e716c; background: transparent; font-size: 8px; cursor: pointer; }
+.upload-file-list button:disabled { opacity: .5; cursor: default; }
+.upload-success-state { padding-block: 43px 34px; text-align: center; }
+.upload-success-state .modal-kicker { justify-content: center; margin-top: 17px; }
+.upload-success-state h2 { margin-top: 9px; }
+.upload-success-state > p { margin-bottom: 0; }
+.upload-success-state .modal-actions { justify-content: center; margin-top: 24px; }
+.upload-success-mark { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto; border: 1px solid #d7e1d2; border-radius: 50%; color: #fff; background: #73866a; animation: upload-success-pop 480ms cubic-bezier(.2,.85,.3,1.25) both; }
+.upload-success-mark svg { stroke-dasharray: 34; stroke-dashoffset: 34; animation: upload-success-check 340ms 180ms ease-out forwards; }
+@keyframes upload-success-pop { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+@keyframes upload-success-check { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .upload-success-mark, .upload-success-mark svg { animation: none; } .upload-success-mark svg { stroke-dashoffset: 0; } }
 .upload-privacy { display: flex; align-items: center; gap: 7px; color: #858d7d; font-size: 8px; margin-top: 13px; }
 .progress-wrap { margin-top: 14px; }
 .progress-label { display: flex; justify-content: space-between; color: #777d71; font-size: 8px; margin-bottom: 6px; }
