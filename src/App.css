@@ -267,6 +267,16 @@
 .progress-track { height: 4px; overflow: hidden; background: #e8ebe4; border-radius: 5px; }
 .progress-track span { display: block; height: 100%; background: #74836a; transition: width .15s; }
 .boot-screen, .client-loading { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #94978e; font-size: 10px; }
+.boot-screen { gap: 18px; color: #747c70; background: linear-gradient(135deg, #fff 0%, #f6f8f5 100%); }
+.boot-screen__brand { animation: boot-brand-arrive .6s ease-out both; }
+.boot-screen__brand .brand-lockup { transform: scale(1.08); }
+.boot-screen__brand .brand-mark { animation: boot-mark-turn 2.4s ease-in-out infinite; }
+.boot-screen__track { width: 150px; height: 3px; overflow: hidden; border-radius: 4px; background: #e5e9e1; }
+.boot-screen__track span { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0b4c62, #47203d); transform: scaleX(0); transform-origin: left; animation: boot-progress-fill 3s cubic-bezier(.2,.65,.35,1) both; }
+@keyframes boot-brand-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes boot-mark-turn { 0%, 15% { transform: rotate(-35deg); } 75%, 100% { transform: rotate(325deg); } }
+@keyframes boot-progress-fill { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .boot-screen__brand, .boot-screen__brand .brand-mark, .boot-screen__track span { animation: none; } .boot-screen__brand { opacity: 1; transform: none; } .boot-screen__track span { transform: scaleX(1); } }
 .login-screen { min-height: 100vh; display: grid; grid-template-columns: minmax(400px,1.04fr) minmax(400px,.96fr); background: #fff; }
 .login-visual { position: relative; min-height: 100vh; overflow: hidden; padding: 30px 34px; color: #fff; }
 .login-visual > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

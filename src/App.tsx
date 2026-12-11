@@ -87,6 +87,12 @@ function App() {
   const [error, setError] = useState('')
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null)
   const [storageLoading, setStorageLoading] = useState(true)
+  const [splashComplete, setSplashComplete] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplashComplete(true), 3000)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const refreshStorage = useCallback(async () => {
     setStorageLoading(true)
@@ -172,7 +178,7 @@ function App() {
 
   if (shareSlug) return <ClientGallery key={`${shareSlug}:${window.location.search}`} slug={shareSlug} preview={window.location.search.includes('preview=1')} />
   if (publicDirectory) return <PublicGalleryDirectory />
-  if (loading) return <div className="boot-screen"><Brand /><span>Opening your studio…</span></div>
+  if (loading || !splashComplete) return <div className="boot-screen" role="status" aria-live="polite"><div className="boot-screen__brand"><Brand /></div><span>Preparing your studio…</span><div className="boot-screen__track" aria-hidden="true"><span /></div></div>
   if (!admin) {
     return (
       <Login
